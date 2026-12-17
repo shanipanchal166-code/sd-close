@@ -1,0 +1,19 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SD Close</title>
+<link rel="stylesheet" href="../css/style.css"></head><body>
+<header><b>SD Close</b><span><button class="alt" id="lang">English</button> <button class="alt" id="out" data-t="logout" hidden>Logout</button></span></header><main>
+<div class="card narrow"><h2 data-t="admin"></h2><form id="f">
+ <label><span data-t="email"></span><input id="email" type="email" required autocomplete="username"></label>
+ <label><span data-t="password"></span><input id="pw" type="password" required autocomplete="current-password"></label>
+ <button data-t="login"></button></form><p id="msg" role="status"></p></div>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script><script src="../js/common.js"></script>
+<script>
+$("f").onsubmit = async e => { e.preventDefault(); if (!db) return msg(t("setup"), true);
+  msg(t("wait"));
+  const {error} = await db.auth.signInWithPassword({email:$("email").value.trim(), password:$("pw").value});
+  if (error) return msg(error.message, true);
+  const {data} = await db.rpc("sdc_is_admin");
+  if (data !== true) { await db.auth.signOut(); return msg(t("denied"), true); }
+  location.replace("index.html");
+};
+</script></body></html>

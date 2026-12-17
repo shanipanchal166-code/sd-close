@@ -1,0 +1,46 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SD Close</title>
+<link rel="stylesheet" href="../css/style.css"></head><body>
+<header><b>SD Close</b><span><button class="alt" id="lang">English</button> <button class="alt" id="out" data-t="logout" hidden>Logout</button></span></header><main>
+<p id="msg" role="status"></p>
+<div id="app" hidden>
+ <div class="card"><h2><span data-t="students"></span> (<span id="n">0</span>)</h2><input id="q"><div id="list"></div></div>
+ <div class="card soon"><div id="soon"></div></div>
+</div>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../js/config.js"></script><script src="../js/common.js"></script>
+<script>
+let all = [];
+function draw(){
+  $("q").placeholder = t("search");
+  $("soon").textContent = ["courses","pdfs","quiz","payments"].map(k => t(k) + ": " + t("soon")).join(" · ");
+  const q = $("q").value.trim().toLowerCase();
+  const rows = all.filter(s => [s.full_name,s.email,s.student_code,s.class_course].join(" ").toLowerCase().includes(q));
+  $("n").textContent = rows.length; $("list").replaceChildren();
+  if (!rows.length) $("list").textContent = t("none");
+  for (const s of rows) {
+    const d = document.createElement("div"), x = document.createElement("span"), b = document.createElement("button");
+    d.className = "row"; x.textContent = [s.student_code, s.full_name, s.email, s.class_course].filter(Boolean).join(" · ");
+    b.textContent = t(s.active ? "deactivate" : "activate"); b.className = s.active ? "alt" : "";
+    b.onclick = async () => { if (!confirm(t("confirm"))) return;
+      const {error} = await db.rpc("sdc_set_active", {target:s.id, value:!s.active});
+      if (error) return msg(error.message, true); s.active = !s.active; msg(t("saved")); draw(); };
+    d.append(x,b); $("list").append(d);
+  }
+}
+async function load(){
+  if (!db) return;
+  const {data:{user}} = await db.auth.getUser(); if (!user) return location.replace("login.html");
+  const {data:ok} = await db.rpc("sdc_is_admin"); if (ok !== true) return location.replace("../student.html");
+  $("out").hidden = false;
+  for (let i = 0; ; i += 1000) {
+    const {data, error} = await db.from("sdc_profiles").select("*").order("created_at").range(i, i+999);
+    if (error) return msg(error.message, true);
+    all.push(...data); if (data.length < 1000) break;
+  }
+  $("app").hidden = false; draw();
+}
+document.addEventListener("DOMContentLoaded", load);
+document.addEventListener("sdc-lang", draw);
+$("q").oninput = draw;
+$("out").onclick = async () => { await db.auth.signOut(); location.replace("login.html"); };
+</script></body></html>

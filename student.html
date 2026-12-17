@@ -1,0 +1,38 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SD Close</title>
+<link rel="stylesheet" href="css/style.css"></head><body>
+<header><b>SD Close</b><span><button class="alt" id="lang">English</button> <button class="alt" id="out" data-t="logout" hidden>Logout</button></span></header><main>
+<p id="msg" role="status"></p>
+<div id="app" hidden>
+ <div class="card"><h2 id="hello"></h2><span data-t="sid"></span>: <b id="code"></b> <button class="alt" id="copy" data-t="copy"></button></div>
+ <form class="card" id="f"><h2 data-t="profile"></h2><div class="grid" id="fields"></div><button data-t="save"></button></form>
+ <div class="card soon"><div id="soon"></div></div>
+</div>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script><script src="js/common.js"></script>
+<script>
+const F = ["full_name","mobile","dob","state","district","school","board","education_level","class_course","subjects","academic_session"];
+let me;
+for (const k of F) { const l = document.createElement("label"), s = document.createElement("span"), i = document.createElement("input");
+  s.dataset.t = k === "full_name" ? "name" : k; i.id = k; i.type = k === "dob" ? "date" : "text"; i.maxLength = 200; l.append(s,i); $("fields").append(l); }
+function soon(){ $("soon").textContent = ["courses","pdfs","quiz","payments"].map(k => t(k) + ": " + t("soon")).join(" · "); }
+async function load(){
+  soon(); if (!db) return;
+  const {data:{user}} = await db.auth.getUser(); if (!user) return location.replace("index.html");
+  $("out").hidden = false;
+  const {data, error} = await db.from("sdc_profiles").select("*").eq("id", user.id).single();
+  if (error) return msg(error.message, true);
+  if (!data.active) return msg(t("off"), true);
+  me = data; F.forEach(k => $(k).value = me[k] || "");
+  $("code").textContent = me.student_code; $("hello").textContent = me.full_name || me.email; $("app").hidden = false;
+}
+document.addEventListener("DOMContentLoaded", load);
+document.addEventListener("sdc-lang", () => { soon(); if (me) db.from("sdc_profiles").update({language:lang}).eq("id", me.id).then(()=>{}); });
+$("out").onclick = async () => { await db.auth.signOut(); location.replace("index.html"); };
+$("copy").onclick = () => navigator.clipboard.writeText($("code").textContent);
+$("f").onsubmit = async e => { e.preventDefault();
+  const row = Object.fromEntries(F.map(k => [k, $(k).value.trim()])); row.dob = row.dob || null;
+  const {data, error} = await db.from("sdc_profiles").update(row).eq("id", me.id).select();
+  if (error || !data.length) return msg(error ? error.message : t("off"), true);
+  $("hello").textContent = row.full_name || me.email; msg(t("saved"));
+};
+</script></body></html>

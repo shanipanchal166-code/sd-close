@@ -1,0 +1,53 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SD Close</title>
+<link rel="stylesheet" href="css/style.css"></head><body>
+<header><b>SD Close</b><span><button class="alt" id="lang">English</button> <button class="alt" id="out" data-t="logout" hidden>Logout</button></span></header><main>
+<div class="card narrow"><h2 data-t="student"></h2>
+<form id="f">
+ <label id="nameBox" hidden><span data-t="name"></span><input id="name" maxlength="100"></label>
+ <label><span data-t="email"></span><input id="email" type="email" required autocomplete="username"></label>
+ <label><span data-t="password"></span><input id="pw" type="password" required autocomplete="current-password"></label>
+ <small data-t="rule"></small><br>
+ <button id="go" data-t="login"></button> <button type="button" class="alt" id="mode" data-t="register"></button>
+</form>
+<button type="button" class="alt" id="forgot" data-t="forgot"></button>
+<form id="reset" hidden><label><span data-t="newpw"></span><input id="np" type="password" required autocomplete="new-password"></label><button data-t="save"></button></form>
+<p id="msg" role="status"></p></div>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script><script src="js/common.js"></script>
+<script>
+let signup = false, recovering = location.hash.includes("type=recovery");
+function showReset(){ recovering = true; $("f").hidden = $("forgot").hidden = true; $("reset").hidden = false; }
+if (recovering) showReset();
+if (db) {
+  db.auth.onAuthStateChange(e => { if (e === "PASSWORD_RECOVERY") showReset(); });
+  db.auth.getSession().then(({data}) => { if (data.session && !recovering) location.replace("student.html"); });
+}
+$("mode").onclick = () => { signup = !signup; $("nameBox").hidden = !signup;
+  $("go").dataset.t = signup ? "register" : "login"; $("mode").dataset.t = signup ? "login" : "register"; applyLang(); msg(""); };
+$("f").onsubmit = async e => {
+  e.preventDefault(); if (!db) return msg(t("setup"), true);
+  const email = $("email").value.trim(), password = $("pw").value;
+  if (signup && !strong(password)) return msg(t("rule"), true);
+  msg(t("wait"));
+  const {data, error} = signup
+    ? await db.auth.signUp({email, password, options:{data:{full_name:$("name").value.trim()}, emailRedirectTo: location.href.split("#")[0]}})
+    : await db.auth.signInWithPassword({email, password});
+  if (error) return msg(error.message, true);
+  if (data.session) location.replace("student.html"); else msg(t("check"));
+};
+$("forgot").onclick = async () => {
+  if (!db) return msg(t("setup"), true);
+  const email = $("email").value.trim(); if (!email) return msg(t("needEmail"), true);
+  const {error} = await db.auth.resetPasswordForEmail(email, {redirectTo: location.href.split("#")[0]});
+  msg(error ? error.message : t("sent"), !!error);
+};
+$("reset").onsubmit = async e => {
+  e.preventDefault(); if (!db) return msg(t("setup"), true);
+  if (!strong($("np").value)) return msg(t("rule"), true);
+  const {error} = await db.auth.updateUser({password: $("np").value});
+  if (error) return msg(error.message, true);
+  await db.auth.signOut({scope:"global"});
+  history.replaceState(null, "", location.pathname);
+  recovering = false; $("reset").hidden = true; $("f").hidden = $("forgot").hidden = false; msg(t("changed"));
+};
+</script></body></html>
